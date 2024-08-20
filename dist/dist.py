@@ -229,9 +229,7 @@ def _get_parser(cmdline=False) -> argparse.ArgumentParser:
             Most of them should be specified in the BUILD file instead.
         """))
     parser.add_argument(
-        "--destdir", "--dist_dir", required=not cmdline, dest="dist_dir",
-        help=textwrap.dedent("""\
-            path to the dist dir.
+        "--dist_dir", "--destdir", required=True, help="""path to the dist dir.
             If relative, it is interpreted as relative to Bazel workspace root
             set by the BUILD_WORKSPACE_DIRECTORY environment variable, or
             PWD if BUILD_WORKSPACE_DIRECTORY is not set.
