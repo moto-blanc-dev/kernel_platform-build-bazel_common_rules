@@ -251,14 +251,11 @@ def _get_parser(cmdline=False) -> argparse.ArgumentParser:
     deprecated.add_argument(
         "--archive_prefix", default="",
         help="Path prefix to apply within dist_dir for extracted archives. " +
-             "Supported archives: tar.",
-        action=StoreAndCheckDeprecationAction if cmdline else "store")
-    deprecated.add_argument("--log", help="Log level (debug, info, warning, error)",
-        default="debug",
-        action=StoreAndCheckDeprecationAction if cmdline else "store")
+             "Supported archives: tar.")
+    parser.add_argument("--log", help="Log level (debug, info, warning, error)", default="debug")
     parser.add_argument("-q", "--quiet", action="store_const", default=False,
                         help="Same as --log=error", const="error", dest="log")
-    deprecated.add_argument(
+    parser.add_argument(
         "--wipe_dist_dir",
         action=StoreTrueAndCheckDeprecationAction if cmdline else "store_true",
         help="remove existing dist_dir prior to running",
