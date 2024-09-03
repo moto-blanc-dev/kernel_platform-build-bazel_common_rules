@@ -68,6 +68,9 @@ _DEPRECATED_CMDLINE_OPTIONS = {
 }
 
 
+_CMDLINE_FLAGS_SENTINEL = "CMDLINE_FLAGS_SENTINEL"
+
+
 def copy_with_modes(src, dst, mode_overrides):
     mode_override = None
     for (pattern, mode) in mode_overrides:
@@ -182,43 +185,7 @@ def config_logging(log_level_str):
         sys.exit(1)
     logging.basicConfig(level=level, format="[dist] %(levelname)s: %(message)s")
 
-
-class CheckDeprecationAction(argparse.Action):
-    """Checks if a deprecated option is used, then do nothing."""
-    def __call__(self, parser, namespace, values, option_string=None):
-        if option_string in _DEPRECATED_CMDLINE_OPTIONS:
-            logging.warning("%s is deprecated! %s", option_string,
-                            _DEPRECATED_CMDLINE_OPTIONS[option_string])
-
-
-class StoreAndCheckDeprecationAction(CheckDeprecationAction):
-    """Sotres the value, and checks if a deprecated option is used."""
-    def __call__(self, parser, namespace, values, option_string=None):
-        super().__call__(parser, namespace, values, option_string)
-        setattr(namespace, self.dest, values)
-
-
-class StoreTrueAndCheckDeprecationAction(CheckDeprecationAction):
-    """Sotres true, and checks if a deprecated option is used."""
-    def __call__(self, parser, namespace, values, option_string=None):
-        super().__call__(parser, namespace, values, option_string)
-        setattr(namespace, self.dest, True)
-
-
-class AppendAndCheckDeprecationAction(CheckDeprecationAction):
-    """Appends the value, and checks if a deprecated option is used."""
-    def __call__(self, parser, namespace, values, option_string=None):
-        super().__call__(parser, namespace, values, option_string)
-        if not values:
-            return
-        metavar_len = len(self.metavar)if self.metavar else 1
-        value_groups = [values[i:i + metavar_len]
-                        for i in range(0, len(values), metavar_len)]
-        setattr(namespace, self.dest,
-                getattr(namespace, self.dest, []) + value_groups)
-
-
-def _get_parser(cmdline=False) -> argparse.ArgumentParser:
+def _get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Dist Bazel output files into a custom directory.",
         formatter_class=argparse.RawTextHelpFormatter)
@@ -279,12 +246,6 @@ def main():
     args = sys.argv[1:]
     args.remove(_CMDLINE_FLAGS_SENTINEL)
     args = _get_parser().parse_args(args)
-
-    config_logging(args.log)
-
-    # Warn about arguments that should not be set in command line.
-    _get_parser(cmdline=True).parse_args(
-        sys.argv[sys.argv.index(_CMDLINE_FLAGS_SENTINEL) + 1:])
 
     mode_overrides = []
     for (pattern, mode) in args.mode_override:
