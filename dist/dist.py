@@ -68,9 +68,6 @@ _DEPRECATED_CMDLINE_OPTIONS = {
 }
 
 
-_CMDLINE_FLAGS_SENTINEL = "CMDLINE_FLAGS_SENTINEL"
-
-
 def copy_with_modes(src, dst, mode_overrides):
     mode_override = None
     for (pattern, mode) in mode_overrides:
@@ -185,7 +182,43 @@ def config_logging(log_level_str):
         sys.exit(1)
     logging.basicConfig(level=level, format="[dist] %(levelname)s: %(message)s")
 
-def _get_parser() -> argparse.ArgumentParser:
+
+class CheckDeprecationAction(argparse.Action):
+    """Checks if a deprecated option is used, then do nothing."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        if option_string in _DEPRECATED_CMDLINE_OPTIONS:
+            logging.warning("%s is deprecated! %s", option_string,
+                            _DEPRECATED_CMDLINE_OPTIONS[option_string])
+
+
+class StoreAndCheckDeprecationAction(CheckDeprecationAction):
+    """Sotres the value, and checks if a deprecated option is used."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        super().__call__(parser, namespace, values, option_string)
+        setattr(namespace, self.dest, values)
+
+
+class StoreTrueAndCheckDeprecationAction(CheckDeprecationAction):
+    """Sotres true, and checks if a deprecated option is used."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        super().__call__(parser, namespace, values, option_string)
+        setattr(namespace, self.dest, True)
+
+
+class AppendAndCheckDeprecationAction(CheckDeprecationAction):
+    """Appends the value, and checks if a deprecated option is used."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        super().__call__(parser, namespace, values, option_string)
+        if not values:
+            return
+        metavar_len = len(self.metavar)if self.metavar else 1
+        value_groups = [values[i:i + metavar_len]
+                        for i in range(0, len(values), metavar_len)]
+        setattr(namespace, self.dest,
+                getattr(namespace, self.dest, []) + value_groups)
+
+
+def _get_parser(cmdline=False) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Dist Bazel output files into a custom directory.",
         formatter_class=argparse.RawTextHelpFormatter)
@@ -196,7 +229,9 @@ def _get_parser() -> argparse.ArgumentParser:
             Most of them should be specified in the BUILD file instead.
         """))
     parser.add_argument(
-        "--dist_dir", "--destdir", required=True, help="""path to the dist dir.
+        "--destdir", "--dist_dir", required=not cmdline, dest="dist_dir",
+        help=textwrap.dedent("""\
+            path to the dist dir.
             If relative, it is interpreted as relative to Bazel workspace root
             set by the BUILD_WORKSPACE_DIRECTORY environment variable, or
             PWD if BUILD_WORKSPACE_DIRECTORY is not set.
@@ -218,11 +253,14 @@ def _get_parser() -> argparse.ArgumentParser:
     deprecated.add_argument(
         "--archive_prefix", default="",
         help="Path prefix to apply within dist_dir for extracted archives. " +
-             "Supported archives: tar.")
-    parser.add_argument("--log", help="Log level (debug, info, warning, error)", default="debug")
+             "Supported archives: tar.",
+        action=StoreAndCheckDeprecationAction if cmdline else "store")
+    deprecated.add_argument("--log", help="Log level (debug, info, warning, error)",
+        default="debug",
+        action=StoreAndCheckDeprecationAction if cmdline else "store")
     parser.add_argument("-q", "--quiet", action="store_const", default=False,
                         help="Same as --log=error", const="error", dest="log")
-    parser.add_argument(
+    deprecated.add_argument(
         "--wipe_dist_dir",
         action=StoreTrueAndCheckDeprecationAction if cmdline else "store_true",
         help="remove existing dist_dir prior to running",
@@ -246,6 +284,12 @@ def main():
     args = sys.argv[1:]
     args.remove(_CMDLINE_FLAGS_SENTINEL)
     args = _get_parser().parse_args(args)
+
+    config_logging(args.log)
+
+    # Warn about arguments that should not be set in command line.
+    _get_parser(cmdline=True).parse_args(
+        sys.argv[sys.argv.index(_CMDLINE_FLAGS_SENTINEL) + 1:])
 
     mode_overrides = []
     for (pattern, mode) in args.mode_override:
