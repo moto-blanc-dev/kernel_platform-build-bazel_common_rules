@@ -1,3 +1,4 @@
+load("@rules_python//python:defs.bzl", "py_binary")
 """Rule to support Bazel in copying its output files to the dist dir outside of
 the standard Bazel output user root.
 """
@@ -213,7 +214,7 @@ def copy_to_dist_dir(
     # The dist py_binary tool must be colocated in the same package as the
     # dist_manifest so that the runfiles directory is the same, and that the
     # dist_manifest is in the data runfiles of the dist tool.
-    native.py_binary(
+    py_binary(
         name = name + "_internal",
         main = name + "_dist.py",
         srcs = [name + "_dist.py"],
